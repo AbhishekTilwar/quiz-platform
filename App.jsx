@@ -156,8 +156,19 @@ function App() {
       const snapshot = await getDocs(
         collection(db, "quizzes", quiz.id, "questions")
       );
-      const loaded = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
-      setQuestions(loaded);
+      const seen = new Set();
+      const uniqueQuestions = [];
+      for (const item of snapshot.docs) {
+        const data = { id: item.id, ...item.data() };
+        const key = (data.question || "").trim().toLowerCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        uniqueQuestions.push(data);
+      }
+      const maxCount = Number(quiz.questionCount);
+      const finalQuestions =
+        maxCount > 0 ? uniqueQuestions.slice(0, maxCount) : uniqueQuestions;
+      setQuestions(finalQuestions);
       const minutes = Number(quiz.durationMinutes) || 5;
       setTimeLeft(minutes * 60);
     } catch (err) {
