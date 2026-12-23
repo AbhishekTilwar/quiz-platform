@@ -17,6 +17,8 @@ The Firebase web configuration is in `firebase.js`. Firestore collections:
 
 Create an Email/Password Firebase Auth user, then create `admins/{uid}` in Firestore to allow the admin portal.
 
+The admin login is intentionally hidden from public navigation. Open `/login-admin` directly.
+
 Deploy the included rules:
 
 ```bash

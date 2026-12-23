@@ -36,7 +36,9 @@ const formatTime = (seconds) => {
 };
 
 function App() {
-  const [view, setView] = useState("catalog");
+  const [view, setView] = useState(
+    window.location.pathname === "/login-admin" ? "admin" : "catalog"
+  );
   const [quizzes, setQuizzes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -51,6 +53,13 @@ function App() {
   const [timeLeft, setTimeLeft] = useState(0);
   const [admin, setAdmin] = useState(null);
   const [authChecking, setAuthChecking] = useState(true);
+
+  useEffect(() => {
+    const syncRoute = () =>
+      setView(window.location.pathname === "/login-admin" ? "admin" : "catalog");
+    window.addEventListener("popstate", syncRoute);
+    return () => window.removeEventListener("popstate", syncRoute);
+  }, []);
 
   useEffect(() => {
     const loadQuizzes = async () => {
@@ -178,6 +187,7 @@ function App() {
   );
 
   const goCatalog = () => {
+    window.history.pushState({}, "", "/");
     setView("catalog");
     setSelectedQuiz(null);
     setQuestions([]);
@@ -232,8 +242,6 @@ function App() {
       <Header
         search={search}
         setSearch={setSearch}
-        admin={admin}
-        openAdmin={() => setView("admin")}
       />
 
       <main>
@@ -350,15 +358,12 @@ function App() {
       <footer>
         <strong>Quizora</strong>
         <span>Play curious. Think different.</span>
-        <button onClick={() => setView("admin")}>
-          {admin ? "Admin portal" : "Admin login"}
-        </button>
       </footer>
     </div>
   );
 }
 
-function Header({ search, setSearch, admin, openAdmin }) {
+function Header({ search, setSearch }) {
   return (
     <header className="site-header">
       <div className="header-main">
@@ -379,9 +384,6 @@ function Header({ search, setSearch, admin, openAdmin }) {
           />
           <span>⌕</span>
         </label>
-        <button className="admin-button" onClick={openAdmin}>
-          {admin ? "Admin" : "Admin Login"}
-        </button>
       </div>
       <div className="header-subnav">
         <button>Categories</button>
