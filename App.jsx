@@ -258,6 +258,13 @@ function App() {
 
   return (
     <div className="app-shell">
+      <div className="ambient-shapes" aria-hidden="true">
+        <span className="shape shape-1">✦</span>
+        <span className="shape shape-2">●</span>
+        <span className="shape shape-3">▲</span>
+        <span className="shape shape-4">★</span>
+        <span className="shape shape-5">◆</span>
+      </div>
       <Header
         search={search}
         setSearch={setSearch}
@@ -267,8 +274,9 @@ function App() {
       <main>
         <section className="catalog-heading">
           <div>
+            <span className="hero-pill">✨ Play • Learn • Level Up</span>
             <h1>Quizora Quiz Categories</h1>
-            <p>Discover popular quizzes and quiz categories.</p>
+            <p>Discover popular quizzes, test your instincts, and chase high scores.</p>
           </div>
           <button
             className="random-button"
@@ -276,7 +284,7 @@ function App() {
               if (quizzes.length) startQuiz(quizzes[Math.floor(Math.random() * quizzes.length)]);
             }}
           >
-            ⤨ Random Quiz
+            <span className="dice-icon">🎲</span> Surprise Me
           </button>
         </section>
 
@@ -444,19 +452,37 @@ function QuizPlayer({
   goCatalog,
 }) {
   const question = questions[currentIndex];
+  const progressPercent = questions.length
+    ? ((currentIndex + 1) / questions.length) * 100
+    : 0;
+  const isUrgent = timeLeft > 0 && timeLeft <= 30;
+  const pickMessages = ["Locked in! 🎯", "Nice pick! ✨", "Ready to roll! 🚀", "Bold choice! ⚡"];
+  const pickMessage = pickMessages[currentIndex % pickMessages.length];
+
   return (
     <div className="play-shell">
+      <div className="ambient-shapes" aria-hidden="true">
+        <span className="shape shape-1">✦</span>
+        <span className="shape shape-2">●</span>
+        <span className="shape shape-3">▲</span>
+        <span className="shape shape-4">★</span>
+      </div>
       <header className="play-header">
         <button className="brand" onClick={goCatalog}><span>Q</span>Quizora</button>
         <div>
           <strong>{quiz?.title}</strong>
-          <small>{questions.length ? `${currentIndex + 1} of ${questions.length}` : "Loading"}</small>
+          <small>{questions.length ? `Question ${currentIndex + 1} of ${questions.length}` : "Loading"}</small>
         </div>
-        <span className="timer">◷ {formatTime(timeLeft)}</span>
+        <span className={`timer${isUrgent ? " timer-urgent" : ""}`}>
+          {isUrgent ? "🔥" : "◷"} {formatTime(timeLeft)}
+        </span>
       </header>
       <main className="play-main">
         {loading ? (
-          <div className="play-card loading-state">Loading questions…</div>
+          <div className="play-card loading-state">
+            <span className="loader-emoji">🧩</span>
+            <p>Shuffling your questions…</p>
+          </div>
         ) : error ? (
           <div className="play-card error-state">{error}</div>
         ) : !question ? (
@@ -467,11 +493,18 @@ function QuizPlayer({
             <button onClick={goCatalog}>Back to quizzes</button>
           </div>
         ) : (
-          <div className="play-card">
+          <div className="play-card question-stage" key={question.id || currentIndex}>
             <div className="progress-bar">
-              <span style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }} />
+              <span style={{ width: `${progressPercent}%` }} />
             </div>
-            <span className="question-number">Question {currentIndex + 1}</span>
+            <div className="question-top-row">
+              <span className="question-number">Question {currentIndex + 1}</span>
+              {answers[currentIndex] && (
+                <span className="pick-pill" key={answers[currentIndex]}>
+                  {pickMessage}
+                </span>
+              )}
+            </div>
             <h1>{question.question}</h1>
             {question.imageUrl && (
               <div className="question-image">
@@ -491,11 +524,15 @@ function QuizPlayer({
               {(question.options || []).map((option, index) => (
                 <button
                   key={option}
-                  className={answers[currentIndex] === option ? "selected" : ""}
+                  style={{ "--i": index }}
+                  className={`answer-option option-tone-${index % 4}${
+                    answers[currentIndex] === option ? " selected" : ""
+                  }`}
                   onClick={() => chooseAnswer(option)}
                 >
-                  <span>{String.fromCharCode(65 + index)}</span>
-                  {option}
+                  <span className="option-badge">{String.fromCharCode(65 + index)}</span>
+                  <span className="option-text">{option}</span>
+                  {answers[currentIndex] === option && <em className="option-check">✓</em>}
                 </button>
               ))}
             </div>
@@ -504,7 +541,7 @@ function QuizPlayer({
               disabled={!answers[currentIndex]}
               onClick={nextQuestion}
             >
-              {currentIndex === questions.length - 1 ? "Finish quiz" : "Next question"} →
+              {currentIndex === questions.length - 1 ? "Finish quiz 🎉" : "Next question →"}
             </button>
           </div>
         )}
@@ -515,8 +552,35 @@ function QuizPlayer({
 
 function Results({ quiz, questions, answers, score, retry, goCatalog }) {
   const percent = questions.length ? Math.round((score / questions.length) * 100) : 0;
+  const rank =
+    percent >= 90
+      ? { label: "Quiz Wizard", icon: "🏆", note: "Unstoppable — you crushed it!" }
+      : percent >= 70
+      ? { label: "Sharp Mind", icon: "⚡", note: "Excellent work — your knowledge is sharp." }
+      : percent >= 40
+      ? { label: "Rising Star", icon: "🌟", note: "Solid run — one more round and you'll ace it." }
+      : { label: "Curious Explorer", icon: "🧭", note: "Good effort — every quiz makes you sharper." };
+
+  const confettiPieces = Array.from({ length: 24 }, (_, idx) => idx);
+
   return (
     <div className="results-shell">
+      {percent >= 50 && (
+        <div className="confetti-layer" aria-hidden="true">
+          {confettiPieces.map((piece) => (
+            <span
+              key={piece}
+              className="confetti-piece"
+              style={{
+                "--x": `${(piece * 4.3) % 100}%`,
+                "--delay": `${(piece % 8) * 0.18}s`,
+                "--dur": `${2.6 + (piece % 5) * 0.45}s`,
+                "--hue": `${(piece * 47) % 360}`,
+              }}
+            />
+          ))}
+        </div>
+      )}
       <header className="play-header">
         <button className="brand" onClick={goCatalog}><span>Q</span>Quizora</button>
         <strong>Quiz results</strong>
@@ -524,19 +588,31 @@ function Results({ quiz, questions, answers, score, retry, goCatalog }) {
       </header>
       <main className="results-main">
         <div className="result-card">
-          <span className="result-icon">{percent >= 70 ? "🏆" : "🧠"}</span>
-          <span className="section-label">Challenge complete</span>
+          <span className="result-icon">{rank.icon}</span>
+          <span className="rank-badge">{rank.label}</span>
           <h1>{quiz?.title}</h1>
           <div className="score-ring" style={{ "--score": `${percent * 3.6}deg` }}>
             <div><strong>{percent}%</strong><small>{score}/{questions.length}</small></div>
           </div>
-          <p>
-            {percent >= 70
-              ? "Excellent work — your knowledge is sharp."
-              : "Good effort — every quiz makes you sharper."}
-          </p>
+          <p>{rank.note}</p>
+          {questions.length > 0 && (
+            <div className="result-strip" aria-label="Answer summary">
+              {questions.map((q, idx) => {
+                const correct = answers[idx] === q.correctAnswer;
+                return (
+                  <span
+                    key={q.id || idx}
+                    className={`strip-dot ${correct ? "is-correct" : "is-wrong"}`}
+                    title={`Q${idx + 1}: ${correct ? "Correct" : "Missed"}`}
+                  >
+                    {idx + 1}
+                  </span>
+                );
+              })}
+            </div>
+          )}
           <div className="result-actions">
-            <button onClick={retry}>Play again</button>
+            <button onClick={retry}>Play again ↻</button>
             <button onClick={goCatalog}>Explore quizzes</button>
           </div>
         </div>
