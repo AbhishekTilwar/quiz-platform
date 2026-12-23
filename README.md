@@ -33,13 +33,20 @@ The backend exposes a stateless Streamable HTTP MCP endpoint at `/mcp`. It provi
 No MCP authentication is required.
 
 ```bash
-cd backend
 npm install
 FIREBASE_PROJECT_ID=quiz-akash \
 FIREBASE_SERVICE_ACCOUNT_JSON='{"type":"service_account",...}' \
 MCP_PUBLIC_URL=http://localhost:10000 \
 npm start
 ```
+
+Render must use `npm run start` from the repository root. The service requires:
+
+- `FIREBASE_PROJECT_ID=quiz-akash`
+- `FIREBASE_SERVICE_ACCOUNT_JSON=<complete Firebase Admin service account JSON>`
+- `MCP_PUBLIC_URL=https://your-service.onrender.com`
+
+`FIREBASE_SERVICE_ACCOUNT_JSON` and `MCP_PUBLIC_URL` are required for Firebase writes and self-pinging. `PORT` is supplied by Render.
 
 `GET /health` is a health check and `GET /ping` is used for keepalive. Set `MCP_PUBLIC_URL` to the public Render URL to self-ping every four minutes.
 

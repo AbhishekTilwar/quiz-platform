@@ -2,9 +2,8 @@ services:
   - type: web
     name: quizora-mcp
     runtime: node
-    rootDir: backend
     buildCommand: npm install
-    startCommand: npm start
+    startCommand: npm run start
     envVars:
       - key: FIREBASE_PROJECT_ID
         value: quiz-akash
