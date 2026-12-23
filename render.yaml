@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: quizora-mcp
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: FIREBASE_PROJECT_ID
+        value: quiz-akash
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: MCP_PUBLIC_URL
+        sync: false
