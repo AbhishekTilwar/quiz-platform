@@ -70,9 +70,10 @@ const createServer = () => {
         question: z.string().min(1),
         options: z.array(z.string().min(1)).min(2).max(6),
         correctAnswer: z.string().min(1),
+        imageUrl: z.string().url().optional(),
       },
     },
-    async ({ quizId, question, options, correctAnswer }) => {
+    async ({ quizId, question, options, correctAnswer, imageUrl }) => {
       if (!options.includes(correctAnswer)) {
         throw new Error("correctAnswer must match one of the options.");
       }
@@ -85,6 +86,7 @@ const createServer = () => {
         question,
         options,
         correctAnswer,
+        ...(imageUrl ? { imageUrl } : {}),
         createdAt: Timestamp.now(),
       });
       return {

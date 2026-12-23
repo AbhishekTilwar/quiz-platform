@@ -11,6 +11,7 @@ import {
 } from "firebase/firestore";
 import {
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
 } from "firebase/auth";
@@ -48,6 +49,7 @@ function App() {
   const [questions, setQuestions] = useState([]);
   const [questionLoading, setQuestionLoading] = useState(false);
   const [questionError, setQuestionError] = useState("");
+  const [removedImageQuestion, setRemovedImageQuestion] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState([]);
   const [timeLeft, setTimeLeft] = useState(0);
@@ -147,6 +149,7 @@ function App() {
     setAnswers([]);
     setCurrentIndex(0);
     setQuestionError("");
+    setRemovedImageQuestion(false);
     setQuestionLoading(true);
     setView("play");
     try {
@@ -168,6 +171,20 @@ function App() {
     setAnswers((current) => {
       const next = [...current];
       next[currentIndex] = answer;
+      return next;
+    });
+  };
+
+  const removeQuestionWithBrokenImage = () => {
+    setRemovedImageQuestion(true);
+    if (questions.length === 1) {
+      setQuestionError("The question image could not be loaded and the question was removed.");
+    }
+    setQuestions((current) => {
+      const next = current.filter((_, index) => index !== currentIndex);
+      if (currentIndex >= next.length) {
+        setCurrentIndex(Math.max(0, next.length - 1));
+      }
       return next;
     });
   };
@@ -206,6 +223,8 @@ function App() {
         timeLeft={timeLeft}
         chooseAnswer={chooseAnswer}
         nextQuestion={nextQuestion}
+        removeBrokenImageQuestion={removeQuestionWithBrokenImage}
+        removedImageQuestion={removedImageQuestion}
         goCatalog={goCatalog}
       />
     );
@@ -242,6 +261,7 @@ function App() {
       <Header
         search={search}
         setSearch={setSearch}
+        setActiveCategory={setActiveCategory}
       />
 
       <main>
@@ -363,7 +383,16 @@ function App() {
   );
 }
 
-function Header({ search, setSearch }) {
+function Header({ search, setSearch, setActiveCategory }) {
+  const submitSearch = (event) => {
+    event.preventDefault();
+    setActiveCategory("All");
+    document.getElementById("quiz-list")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
+
   return (
     <header className="site-header">
       <div className="header-main">
@@ -376,14 +405,18 @@ function Header({ search, setSearch }) {
           <button>Quizzes</button>
           <button>Trivia Nights</button>
         </nav>
-        <label className="header-search">
+        <form className="header-search" onSubmit={submitSearch}>
           <input
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setActiveCategory("All");
+            }}
             placeholder="Search Quizora"
+            aria-label="Search quizzes"
           />
-          <span>⌕</span>
-        </label>
+          <button type="submit" aria-label="Search">⌕</button>
+        </form>
       </div>
       <div className="header-subnav">
         <button>Categories</button>
@@ -406,6 +439,8 @@ function QuizPlayer({
   timeLeft,
   chooseAnswer,
   nextQuestion,
+  removeBrokenImageQuestion,
+  removedImageQuestion,
   goCatalog,
 }) {
   const question = questions[currentIndex];
@@ -438,6 +473,20 @@ function QuizPlayer({
             </div>
             <span className="question-number">Question {currentIndex + 1}</span>
             <h1>{question.question}</h1>
+            {question.imageUrl && (
+              <div className="question-image">
+                <img
+                  src={question.imageUrl}
+                  alt=""
+                  onError={removeBrokenImageQuestion}
+                />
+              </div>
+            )}
+            {removedImageQuestion && (
+              <div className="question-notice">
+                A question with an unavailable image was removed.
+              </div>
+            )}
             <div className="answer-grid">
               {(question.options || []).map((option, index) => (
                 <button
@@ -500,6 +549,7 @@ function AdminPortal({ admin, authChecking, quizzes, onAdminChange, goCatalog, s
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
+  const [loginBusy, setLoginBusy] = useState(false);
   const [selectedQuizId, setSelectedQuizId] = useState("");
   const [status, setStatus] = useState("");
   const [quizOptions, setQuizOptions] = useState(quizzes);
@@ -518,6 +568,7 @@ function AdminPortal({ admin, authChecking, quizzes, onAdminChange, goCatalog, s
     option3: "",
     option4: "",
     correctAnswer: "",
+    imageUrl: "",
   });
 
   useEffect(() => setQuizOptions(quizzes), [quizzes]);
@@ -525,8 +576,29 @@ function AdminPortal({ admin, authChecking, quizzes, onAdminChange, goCatalog, s
   const login = async (event) => {
     event.preventDefault();
     setLoginError("");
+    setLoginBusy(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
+    } catch (err) {
+      setLoginError(
+        err.code === "auth/invalid-credential"
+          ? "Email or password is incorrect."
+          : err.message
+      );
+    } finally {
+      setLoginBusy(false);
+    }
+  };
+
+  const resetPassword = async () => {
+    setLoginError("");
+    if (!email) {
+      setLoginError("Enter your admin email first.");
+      return;
+    }
+    try {
+      await sendPasswordResetEmail(auth, email);
+      setLoginError("Password reset email sent.");
     } catch (err) {
       setLoginError(err.message);
     }
@@ -574,6 +646,7 @@ function AdminPortal({ admin, authChecking, quizzes, onAdminChange, goCatalog, s
         question: questionForm.question,
         options,
         correctAnswer: questionForm.correctAnswer,
+        imageUrl: questionForm.imageUrl.trim() || null,
         createdAt: serverTimestamp(),
       });
       setQuestionForm({
@@ -583,6 +656,7 @@ function AdminPortal({ admin, authChecking, quizzes, onAdminChange, goCatalog, s
         option3: "",
         option4: "",
         correctAnswer: "",
+        imageUrl: "",
       });
       setStatus("Question added.");
     } catch (err) {
@@ -603,7 +677,12 @@ function AdminPortal({ admin, authChecking, quizzes, onAdminChange, goCatalog, s
           <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
           <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
           {loginError && <div className="form-error">{loginError}</div>}
-          <button type="submit">Sign in</button>
+          <button type="submit" disabled={loginBusy}>
+            {loginBusy ? "Signing in…" : "Sign in"}
+          </button>
+          <button type="button" className="text-button" onClick={resetPassword}>
+            Reset password
+          </button>
           <button type="button" className="text-button" onClick={goCatalog}>Back to quizzes</button>
         </form>
       </div>
@@ -645,6 +724,7 @@ function AdminPortal({ admin, authChecking, quizzes, onAdminChange, goCatalog, s
             <h2>2. Add questions</h2>
             <label>Quiz<select value={selectedQuizId} onChange={(e) => setSelectedQuizId(e.target.value)}><option value="">Select a quiz</option>{quizOptions.map((quiz) => <option key={quiz.id} value={quiz.id}>{quiz.title}</option>)}</select></label>
             <label>Question<textarea value={questionForm.question} onChange={(e) => setQuestionForm({ ...questionForm, question: e.target.value })} required /></label>
+            <label>Image URL <span className="optional-label">(optional)</span><input type="url" value={questionForm.imageUrl} onChange={(e) => setQuestionForm({ ...questionForm, imageUrl: e.target.value })} placeholder="https://example.com/image.jpg" /></label>
             {[1, 2, 3, 4].map((number) => (
               <label key={number}>Option {number}<input value={questionForm[`option${number}`]} onChange={(e) => setQuestionForm({ ...questionForm, [`option${number}`]: e.target.value })} required /></label>
             ))}
